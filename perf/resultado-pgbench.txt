@@ -1,0 +1,11 @@
+### pgbench 10 clientes, 20 s, consulta del monolito (A, plan del log)
+number of transactions actually processed: 71
+latency average = 3150.909 ms
+tps = 3.173687 (without initial connection time)
+
+### pgbench 10 clientes, 20 s, contador acumulado_diario (C)
+number of transactions actually processed: 915948
+latency average = 0.218 ms
+tps = 45815.570455 (without initial connection time)
+
+Máquina: 2 vCPU, 7 GB RAM, PostgreSQL 16 por defecto
