@@ -1,0 +1,14 @@
+server:
+  port: 8081
+
+simulador:
+  api-key: ${RII_API_KEY:clave-local-simulador}
+  modo-latencia: ${SIMULADOR_MODO_LATENCIA:LOGNORMAL}
+  p50-ms: ${SIMULADOR_P50_MS:400}
+  p99-ms: ${SIMULADOR_P99_MS:6000}
+  max-ms: ${SIMULADOR_MAX_MS:20000}
+  probabilidad-rechazo: ${SIMULADOR_PROB_RECHAZO:0.02}
+  probabilidad503: ${SIMULADOR_PROB_503:0.0}
+  probabilidad-colgar: ${SIMULADOR_PROB_COLGAR:0.0}
+  retraso-visibilidad: 30s
+  zona: America/Bogota

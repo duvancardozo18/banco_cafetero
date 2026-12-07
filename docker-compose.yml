@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: transferencias
+      POSTGRES_USER: transferencias
+      POSTGRES_PASSWORD: ${DB_CLAVE:?Defina DB_CLAVE en .env}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transferencias -d transferencias"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rii-simulator:
+    build:
+      context: .
+      args:
+        MODULO: rii-simulator
+    environment:
+      RII_API_KEY: ${RII_API_KEY:?Defina RII_API_KEY en .env}
+      SIMULADOR_MODO_LATENCIA: ${SIMULADOR_MODO_LATENCIA:-LOGNORMAL}
+      SIMULADOR_PROB_RECHAZO: ${SIMULADOR_PROB_RECHAZO:-0.02}
+      SIMULADOR_PROB_503: ${SIMULADOR_PROB_503:-0.0}
+      SIMULADOR_PROB_COLGAR: ${SIMULADOR_PROB_COLGAR:-0.0}
+    ports:
+      - "8081:8081"
+
+  transferencias:
+    build:
+      context: .
+      args:
+        MODULO: transferencias-service
+    deploy:
+      replicas: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rii-simulator:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_R2DBC_URL: r2dbc:postgresql://postgres:5432/transferencias
+      DB_JDBC_URL: jdbc:postgresql://postgres:5432/transferencias
+      DB_USUARIO: transferencias
+      DB_CLAVE: ${DB_CLAVE}
+      RII_URL: http://rii-simulator:8081
+      RII_API_KEY: ${RII_API_KEY}
+
+  lb:
+    image: nginx:1.27-alpine
+    depends_on:
+      - transferencias
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:8080"
+
+  k6:
+    profiles: ["carga"]
+    image: grafana/k6:0.54.0
+    depends_on:
+      - lb
+    environment:
+      BASE_URL: http://lb:8080
+    volumes:
+      - ./perf:/perf
+    command: run --summary-export=/perf/resultado-k6.json /perf/carga-post.js
+
+  pruebas:
+    profiles: ["pruebas"]
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /src
+    volumes:
+      - .:/src
+      - m2:/root/.m2
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: mvn -B verify
+
+volumes:
+  m2:
