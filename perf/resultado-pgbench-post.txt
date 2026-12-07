@@ -1,0 +1,4 @@
+PostgreSQL 16 local, 2 vCPU, cuenta 0012-3456-7804 con 1.941.222 filas de historia
+POST (reserva + actualización) a 20/s, 60 s, con saldo a 10/s en paralelo: n=1260 p50=4.45 ms p95=7.42 ms p99=10.70 ms max=16.41 ms
+GET saldo (2 lecturas por PK) a 10/s, 60 s:                                 n=599 p50=1.26 ms p95=2.06 ms p99=3.47 ms max=11.43 ms
+POST a 200/s (10x el requisito) sobre la misma fila caliente, 30 s:         n=6006 p50=4.17 ms p95=10.10 ms p99=18.85 ms max=88.21 ms

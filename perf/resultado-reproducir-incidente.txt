@@ -1,0 +1,102 @@
+Timing is on.
+DROP TABLE
+Time: 478.937 ms
+CREATE TABLE
+Time: 4.755 ms
+INSERT 0 1941220
+Time: 4729.627 ms (00:04.730)
+INSERT 0 1000000
+Time: 2171.820 ms (00:02.172)
+CREATE INDEX
+Time: 1189.808 ms (00:01.190)
+ANALYZE
+Time: 158.040 ms
+=== A1) Consulta del monolito, plan elegido por el planificador en esta tabla de prueba ===
+                                                                                                  QUERY PLAN                                                                                                  
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=386.128..389.909 rows=1 loops=1)
+   Buffers: shared hit=12613 read=14876
+   ->  Gather (actual time=385.886..389.888 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=12613 read=14876
+         ->  Partial Aggregate (actual time=380.803..380.804 rows=1 loops=3)
+               Buffers: shared hit=12613 read=14876
+               ->  Parallel Seq Scan on transferencia_legado (actual time=252.248..380.790 rows=125 loops=3)
+                     Filter: (((estado)::text <> 'RECHAZADA'::text) AND ((cuenta_origen)::text = '0012-3456-7804'::text) AND (((creada_utc AT TIME ZONE 'America/Bogota'::text))::date = '2026-10-30'::date))
+                     Rows Removed by Filter: 980282
+                     Buffers: shared hit=12613 read=14876
+ Planning:
+   Buffers: shared hit=44 read=7
+ Planning Time: 0.278 ms
+ Execution Time: 389.945 ms
+(16 rows)
+
+Time: 391.247 ms
+SET
+Time: 0.276 ms
+=== A2) Consulta del monolito con el plan del log (idx_transferencia_origen) ===
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=414.344..418.283 rows=1 loops=1)
+   Buffers: shared hit=1336 read=19805 written=9155
+   ->  Gather (actual time=414.078..418.269 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=1336 read=19805 written=9155
+         ->  Partial Aggregate (actual time=410.558..410.566 rows=1 loops=3)
+               Buffers: shared hit=1336 read=19805 written=9155
+               ->  Parallel Index Scan using idx_transferencia_origen on transferencia_legado (actual time=272.626..410.549 rows=125 loops=3)
+                     Index Cond: ((cuenta_origen)::text = '0012-3456-7804'::text)
+                     Filter: (((estado)::text <> 'RECHAZADA'::text) AND (((creada_utc AT TIME ZONE 'America/Bogota'::text))::date = '2026-10-30'::date))
+                     Rows Removed by Filter: 646948
+                     Buffers: shared hit=1336 read=19805 written=9155
+ Planning Time: 0.146 ms
+ Execution Time: 418.325 ms
+(15 rows)
+
+Time: 419.038 ms
+RESET
+Time: 0.139 ms
+=== B) Misma consulta con índice compuesto (cuenta_origen, creada_utc) y rango de fechas sargable ===
+CREATE INDEX
+Time: 2431.185 ms (00:02.431)
+ANALYZE
+Time: 153.566 ms
+                                                                                                     QUERY PLAN                                                                                                      
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.219..0.219 rows=1 loops=1)
+   Buffers: shared read=9
+   ->  Index Scan using ix_legado_origen_creada on transferencia_legado (actual time=0.041..0.196 rows=375 loops=1)
+         Index Cond: (((cuenta_origen)::text = '0012-3456-7804'::text) AND (creada_utc >= '2026-10-30 00:00:00-05'::timestamp with time zone) AND (creada_utc < '2026-10-31 00:00:00-05'::timestamp with time zone))
+         Filter: ((estado)::text <> 'RECHAZADA'::text)
+         Rows Removed by Filter: 7
+         Buffers: shared read=9
+ Planning:
+   Buffers: shared hit=18 read=2
+ Planning Time: 0.194 ms
+ Execution Time: 0.240 ms
+(11 rows)
+
+Time: 0.990 ms
+=== C) Solución del servicio: contador acumulado_diario (una fila por cuenta y día) ===
+DROP TABLE
+Time: 77.812 ms
+CREATE TABLE
+Time: 3.952 ms
+INSERT 0 1002540
+Time: 4855.702 ms (00:04.856)
+ANALYZE
+Time: 82.324 ms
+                                                   QUERY PLAN                                                   
+----------------------------------------------------------------------------------------------------------------
+ Index Scan using acumulado_diario_demo_pkey on acumulado_diario_demo (actual time=0.023..0.023 rows=1 loops=1)
+   Index Cond: (((cuenta_origen)::text = '0012-3456-7804'::text) AND (fecha = '2026-10-30'::date))
+   Buffers: shared hit=1 read=3 written=1
+ Planning:
+   Buffers: shared hit=17 read=3 written=1
+ Planning Time: 0.131 ms
+ Execution Time: 0.038 ms
+(7 rows)
+
+Time: 0.576 ms
