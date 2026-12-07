@@ -1,0 +1,7 @@
+target/
+.env
+secretos/
+*.iml
+.idea/
+.vscode/
+perf/resultado-k6.json
